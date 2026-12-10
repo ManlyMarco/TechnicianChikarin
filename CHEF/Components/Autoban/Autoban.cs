@@ -36,7 +36,6 @@ public class Autoban : Component
                                 {
                                     var embed = new EmbedBuilder();
                                     embed.Description = $":rotating_light: User {guildUser.GlobalName} ({guildUser.Id}) was autobanned for posting in {textChannel.Mention}.";
-                                    embed.AddField("Message content:", $"```\n{userMsg.Content}\n```");
                                     if (userMsg.Attachments.Any())
                                         embed.AddField("Attachments:", string.Join(", ", userMsg.Attachments.Select(x => $"[{x.Filename}]({x.Url})")));
                                     embed.Color = new Color(242, 54, 54);

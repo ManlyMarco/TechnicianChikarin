@@ -12,24 +12,12 @@ using Discord.WebSocket;
 
 namespace CHEF.Components.Watcher
 {
-    public class Watcher : Component
+    public class Watcher(DiscordSocketClient client) : Component(client)
     {
-        private const string _canBeHelpedListFilename = "canbehelpedlist.txt";
-        private static readonly HttpClient _httpClient = new HttpClient();
-
-        private readonly AutoPastebin _autoPastebin;
-        //private readonly ImageParser _imageParser;
-
-        public Watcher(DiscordSocketClient client) : base(client)
-        {
-            _autoPastebin = new AutoPastebin();
-            //_imageParser = new ImageParser();
-        }
+        private static readonly HttpClient _httpClient = new();
 
         public override async Task SetupAsync()
         {
-            ReadCanHelpList();
-
             Client.MessageReceived += async msg =>
             {
                 try
@@ -45,51 +33,12 @@ namespace CHEF.Components.Watcher
             await Task.CompletedTask;
         }
 
-        private static void ReadCanHelpList()
-        {
-            try
-            {
-                var fn = Path.GetFullPath(_canBeHelpedListFilename);
-                if (File.Exists(fn))
-                {
-                    Console.WriteLine($"Reading {fn}");
-                    _userCanBeHelped = File.ReadAllLines(fn).Select(x => x.Split(',', 2, StringSplitOptions.None)).Where(x => x.Length == 2 && !string.IsNullOrWhiteSpace(x[1])).ToDictionary(x => ulong.Parse(x[0]), x => bool.Parse(x[1]));
-                }
-            }
-            catch (Exception e)
-            {
-                Console.WriteLine($"Failed to read {_canBeHelpedListFilename} - {e}");
-            }
-        }
-
-        private static void WriteCanHelpList()
-        {
-            try
-            {
-                var fn = Path.GetFullPath(_canBeHelpedListFilename);
-                Console.WriteLine($"Writing {fn}");
-                File.WriteAllLines(fn, _userCanBeHelped.Select(x => x.Key + "," + x.Value));
-            }
-            catch (Exception e)
-            {
-                Console.WriteLine($"Failed to write {_canBeHelpedListFilename} - {e}");
-            }
-        }
-
-        private static void SetCanBeHelped(ulong userId, bool value)
-        {
-            _userCanBeHelped[userId] = value;
-            WriteCanHelpList();
-        }
-
-        private static Dictionary<ulong, bool> _userCanBeHelped = new();
-        private static readonly Dictionary<ulong, DateTime> _LastLogCheckTime = new();
 
         private static readonly string OutputLogPleaseGive = "If you are getting crashes or other errors in the game, please send the `output_log.txt` file from the game directory, it will help us help you. Type `how to send output_log` if you need more info. You can also DM me the log file if you'd like me to analyze it privately.";
 
         private static readonly string OutputLogHowToSend = "output_log.txt should exist in your game's root directory (next to the Koikatsu exe). Simply drag this file over to discord to upload it. If the file is too large to upload then you can compress it, or restart your game and try to reproduce the issue as quickly as possible (this should produce a much smaller log file).\nIf you can't see `output_log.txt` in your game directory then your game might be outdated. In that case either use the latest HF Patch to update, or look for the `output_log.txt` file inside of the `_Data` folder of application you had issues with (e.g. in `CharaStudio_Data` if you had issues with studio). You can also click the 'Log' button in the plugin settings window.\nIf you can't find the game's root directory type `where is the game installed?` and I will help you.\nNote: Please don't spam the help channel with log files, only send one every few minutes. You can always DM me the log files to analyze privately.";
 
-        private int _maxLogFileSize = 9 * 1024 * 1024;
+        private static readonly int _maxLogFileSize = 9 * 1024 * 1024;
         internal static readonly string FaqsChannelId = "520061230279294976";
         internal static readonly string GuidesChannelId = "484091227659173898";
         internal static readonly string CardSharingChannelId = "447115249997578241";
@@ -99,8 +48,8 @@ namespace CHEF.Components.Watcher
         internal static readonly string BotControlChannelId = "508984374600138763";
         internal static readonly string HelpChannelId = "555528419442425883";
         //private static readonly string[] _emotePeek = { "<:peeeek:588304197175214092>", "<:peeeek:730454944997441536>" };
-        private static readonly string[] _emoteYay = { "<:nepyay:585938344136015884>", "<:nepyay:734048849618010164>" };
-        private static readonly string[] _emoteCry = { "<:aquacri:447131902839619604>", "<:aquacri:734049329685200908>" };
+        //private static readonly string[] _emoteYay = { "<:nepyay:585938344136015884>", "<:nepyay:734048849618010164>" };
+        //private static readonly string[] _emoteCry = { "<:aquacri:447131902839619604>", "<:aquacri:734049329685200908>" };
 
         private static readonly Dictionary<SocketGuild, GuildEmote[]> _ChikaEmotes = new();
         private static readonly Random _Random = new();
@@ -116,36 +65,22 @@ namespace CHEF.Components.Watcher
             return chikaEmotes.Length <= 0 ? null : chikaEmotes[_Random.Next(0, chikaEmotes.Length)];
         }
 
-        public bool UserIsCounselor(SocketGuildUser user)
-        {
-            if (user is not IGuildUser guildUser) return false;
-            var role = guildUser.Guild.Roles.FirstOrDefault(x => x.Name == "Counselor");
-            return user.Roles.Contains(role);
-        }
         private async Task MsgWatcherAsync(SocketMessage smsg)
         {
             if (smsg.Author.IsBot ||
                 smsg.Author.IsWebhook ||
-                !(smsg is SocketUserMessage msg))
+                !(smsg is SocketUserMessage msg) ||
+                smsg.Channel is not SocketDMChannel)
             {
                 return;
             }
 
-            var channel = smsg.Channel;
-            var isDM = channel is SocketDMChannel;
-            var socketTextChannel = channel as SocketTextChannel;
-            if (socketTextChannel == null && !isDM)
-            {
-                return;
-            }
+            await ScanMessageAsync(msg, true);
+        }
 
-            var isTestChannel = channel.Name == "help-test";
-            var isHelp = isTestChannel || channel.Name == "help";
-            var isOther = channel.Name == "mod-programming" || isDM;
-
-            if (!isHelp && !isOther) return;
-
-            GetRandomReactEmote(socketTextChannel);
+        internal static async Task ScanMessageAsync(SocketUserMessage msg, bool isDM)
+        {
+            var channel = msg.Channel;
 
             var content = msg.Content?.SafeNormalize().Replace("\r\n", "\n") ?? string.Empty;
 
@@ -159,58 +94,14 @@ namespace CHEF.Components.Watcher
                 return testStrings.All(testStr => content.Contains(testStr, StringComparison.InvariantCultureIgnoreCase));
             }
 
-            bool canBeHelped = false;
-
             // Process commands
-            if (isHelp)
+            if (isDM)
             {
-                if (content == "nohelp" || ContainsAny("i hate robots", "i hate bots", "i hate chika"))
-                {
-                    SetCanBeHelped(msg.Author.Id, false);
-                    await msg.ReplyAsync($"I will no longer try to help you");
-                    return;
-                }
-
-                if (content == "yeshelp")
-                {
-                    SetCanBeHelped(msg.Author.Id, true);
-                    await msg.ReplyAsync($"I will try to help you again");
-                    return;
-                }
-
                 if (content == "givelog")
                 {
                     await channel.SendMessageAsync(OutputLogPleaseGive);
                     return;
                 }
-
-                if (!_userCanBeHelped.TryGetValue(msg.Author.Id, out canBeHelped))
-                {
-                    canBeHelped = !UserIsCounselor(msg.Author as SocketGuildUser);
-                    SetCanBeHelped(msg.Author.Id, canBeHelped);
-                }
-
-                if (content == "chikahelp" || msg.MentionedUsers.Any(x => x.Id == Client.CurrentUser.Id))
-                    await msg.ReplyAsync($"Hello! I **will{(canBeHelped != true ? " not" : "")}** automatically try to help when you post a question or send your output_log.txt.\nHere are my commands:\n- nohelp - I will no longer try to help you (default for Counsellors)\n- yeshelp - I will resume trying to help you\ngivelog - Show instructions on how to get the output_log.txt file\n- good bot - Mark my last reply as useful\n- bad bot - Mark my last reply as needing improvement\nYou can DM me with log files to diagnose them privately!");
-            }
-
-            if (isTestChannel || isDM) canBeHelped = true;
-
-            // Vanity stuff
-            if (Regex.IsMatch(content, @"\b(chika(rin)?|help bot)\b"))
-            {
-                var emote = GetRandomReactEmote(socketTextChannel);
-                if (emote != null) await msg.AddReactionAsync(emote);
-            }
-            else if (content.Equals("good bot", StringComparison.OrdinalIgnoreCase))
-            {
-                Logger.Log("I was called a **good bot** - " + msg.GetJumpUrl());
-                await AddReaction(msg, _emoteYay);
-            }
-            else if (content.Equals("bad bot", StringComparison.OrdinalIgnoreCase))
-            {
-                Logger.Log("I was called a **bad bot** - " + msg.GetJumpUrl());
-                await AddReaction(msg, _emoteCry);
             }
 
             // Get attachment contents + pastebin
@@ -259,207 +150,189 @@ namespace CHEF.Components.Watcher
                 await channel.SendMessageAsync(string.Join("\n", listOfPastebins));
             }
 
-            if (canBeHelped != true)
+
+            var listOfSins = new List<string>();
+            var canBeFixedWithHfpatch = false;
+
+            if (!string.IsNullOrWhiteSpace(kkmanLog))
             {
+                if (kkmanLog.Contains("Failed to parse update manifest file") &&
+                    kkmanLog.Contains("at Updates KKManager.Updater.Data.UpdateInfo.Deserialize"))
+                    listOfSins.Add("Your KKManager might be outdated, which causes updates to fail. Get [the latest version of KKManager](<https://github.com/IllusionMods/KKManager/releases/latest>) and update your install.");
+            }
+
+            foreach (var textAttachment in textAttachments)
+            {
+                if (textAttachment.Size > _maxLogFileSize && FileIsValidLogFile(textAttachment))
+                {
+                    listOfSins.Add(
+                        $"Your log file {textAttachment.Filename} is extremely large and can't be parsed. Usually this means that something is very wrong with your game. Restart the game and reproduce your issue as quickly as possible to keep the log size small.");
+                    canBeFixedWithHfpatch = true;
+                }
+                else
+                {
+                    if (textAttachments.All(x =>
+                        !string.Equals(x.Filename, "output_log.txt", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        if (string.Equals(textAttachment.Filename, "LogOutput.log",
+                            StringComparison.OrdinalIgnoreCase))
+                        {
+                            listOfSins.Add(
+                                "It looks like you uploaded the `BepInEx\\LogOutput.log` log file. Please send your `output_log.txt` file instead, it's much more useful for us. This file should exist in your game's root directory (next to the Koikatsu exe).");
+                        }
+                        else if (string.Equals(textAttachment.Filename, "error.log",
+                            StringComparison.OrdinalIgnoreCase))
+                        {
+                            listOfSins.Add(
+                                "It looks like you uploaded the `error.log` log file. Please send your `output_log.txt` file instead, it's much more useful for us. This file should exist in your game's root directory (next to the Koikatsu exe).");
+                        }
+                    }
+                }
+            }
+
+            foreach (var logText in textsToProcess)
+            {
+                try
+                {
+                    CommonIssues.CheckCommonLogError(logText, listOfSins, ref canBeFixedWithHfpatch);
+
+                    CommonIssues.CheckModsVersion(logText, listOfSins);
+                }
+                catch (Exception e)
+                {
+                    Logger.Log($"Exception while checking for common errors in {msg.GetJumpUrl()}\n{e}");
+                }
+            }
+
+            static string CleanUpException(string exc)
+            {
+                exc = exc.Trim();
+                // Trim bepinex log prefix from first line only
+                exc = Regex.Replace(exc, @"^\[\w+\s*:.*?\] ", string.Empty, RegexOptions.None);
+                // Trim useless stack trace lines to reduce text size
+                exc = Regex.Replace(exc, @"\n(Stack trace:)?\n", "\n", RegexOptions.Multiline);
+                // Trim away useless [0x00000] in <filename unknown>:0 and <0x0001c> at the end
+                exc = Regex.Replace(exc, @" *[\[<]\dx\d+.+$", string.Empty, RegexOptions.Multiline);
+                return exc;
+            }
+
+            // Check for exceptions
+            var allLogs = textsToProcess.Aggregate(string.Empty, (s1, s2) => s1 + s2);
+            var exceptions = Regex.Matches(allLogs, @"[^\n]*Exception.*(\n.*)?(((\n *at .*)+)|((\n\w+.*\))+))");
+            var prettyExceptions = exceptions.Select(x => x.Value).Where(IsValidException).Select(CleanUpException).ToList();
+            if (prettyExceptions.Count > 0)
+            {
+                var uniqueExceptions = prettyExceptions
+                    .Distinct(StringComparer.Ordinal)
+                    .ToList();
+
+                static string ClampException(string exc)
+                {
+                    return (exc.Length > 453 ? exc.Substring(0, 450) + "..." : exc);
+                }
+
+                var totalLength = 0;
+                await channel.SendMessageAsync($"Found {prettyExceptions.Count} exceptions in attached log files ({uniqueExceptions.Count} are unique). Here are the earliest exceptions:\n```\n{string.Join("``````\n", uniqueExceptions.Select(ClampException).TakeWhile(s => (totalLength += s.Length + 13) < 1500))}```");
+
+                if (exceptions.Count > 400)
+                {
+                    listOfSins.Add("It looks like something in your game is crashing on every frame. This can drastically reduce FPS and/or introduce stuttering/lag. This is usually caused by outdated or incompatible plugins/mods, and in rare cases by corrupted game files.");
+                    canBeFixedWithHfpatch = true;
+                }
+            }
+
+            if (textAttachments.Count == 0)
+            {
+                if (ContainsAll("blue tongue"))
+                {
+                    listOfSins.Add("Blue tongues on characters are caused by crashes during the load process. " + OutputLogPleaseGive);
+                }
+                else if (ContainsAny("blue") && (ContainsAny("characters", "ghost", "persons", "people") ||
+                                                 ContainsAll("all", "girls")))
+                {
+                    listOfSins.Add("The blue characters around the school are just random mobs to make the school feel less empty, similar to Persona 5. You can turn them off in plugin settings (F1 > Plugin settings > Search for `mob`).");
+                }
+                else if (ContainsAll("how to send output_log"))
+                {
+                    await msg.ReplyAsync($"{OutputLogHowToSend}");
+                    return;
+                }
+                else if (ContainsAll("slow") && ContainsAny("download", "update"))
+                {
+                    listOfSins.Add("If you are experiencing slow downloads when updating modpacks through KKManager, it's most likely because a lot of people are trying to update at the same time. Try updating later. If only the last download is slow, it means one of the servers is overloaded, in that case you can try to restart the update so it picks a different server.");
+                }
+
+                if (listOfSins.Count == 0)
+                {
+                    var hasImages = msg.Attachments.Any(x => string.Equals(Path.GetExtension(x.Url), ".png",
+                        StringComparison.OrdinalIgnoreCase));
+
+                    if (!ContainsAll("missing", "mod") &&
+                        ContainsAny("crash", "bug", "error", "issue") &&
+                        (ContainsAny("help", "won't start", "game", "studio") || hasImages))
+                    {
+                        await msg.ReplyAsync($"{OutputLogPleaseGive}");
+                        return;
+                    }
+                }
+            }
+
+            if (msg.Attachments.Count == 0)
+            {
+                var sentences = content.Split(new[] { '.', '!', '?' }, StringSplitOptions.RemoveEmptyEntries);
+                foreach (var sentence in sentences)
+                {
+                    SearchForCommonQuestions(sentence, listOfSins);
+                }
+            }
+
+            //var yandexRes = await _imageParser.Try(msg);
+
+            //if (yandexRes.Length > 1)
+            //    await channel.SendMessageAsync(yandexRes);
+
+            if (listOfSins.Count > 0)
+            {
+                var m = await msg.ReplyAsync($"I found answers to some common issues that might be helpful to you:\n• {string.Join("\n• ", listOfSins)}");
+
+                var guildName = channel is SocketDMChannel dmChannel ? dmChannel.Recipient.Username : ((SocketGuildChannel)channel).Guild.Name;
+                Logger.Log($"Tried to help [{msg.Author.Username}] in [{guildName}\\{channel.Name}] with {listOfSins.Count} hits - " + m.GetJumpUrl());
+
+                if (canBeFixedWithHfpatch)
+                    await channel.SendMessageAsync(
+                        $"It looks like some or all of your issues can be automatically fixed by installing HF Patch. Check pinned messages in this channel or the <#{FaqsChannelId}> channel for download links and more info.");
+
+                return;
+            }
+            else if (textsToProcess.Count > 0)
+            {
+                await channel.SendMessageAsync($"I couldn't find anything wrong in the attached log file(s).");
+                Logger.Log($"Found nothing in log file(s) - " + msg.GetJumpUrl());
+                return;
+            }
+            else if (isDM)
+            {
+                // Only be a smartass if nothing else triggered
+                if (content.Length < 35 && ContainsAny("can i ask something?", "can someone help me?", "can anyone help me?"))
+                {
+                    await msg.ReplyAsync($"<https://dontasktoask.com/>");
+                    return;
+                }
+
+                if (ContainsAny("what is the meaning of life"))
+                {
+                    await msg.ReplyAsync($"The meaning of life is to play Koikatsu and worship Chikarin");
+                    return;
+                }
+
+                await msg.ReplyAsync($"Please send a log file you want me to analyze. You can try asking some questions, but I'm unlikely to help you, it's better to ask in <#{HelpChannelId}> instead.");
                 return;
             }
 
-            // try to find if we can help
-            if (isHelp || isDM)
-            {
-                var listOfSins = new List<string>();
-                var canBeFixedWithHfpatch = false;
-
-                if (!string.IsNullOrWhiteSpace(kkmanLog))
-                {
-                    if (kkmanLog.Contains("Failed to parse update manifest file") &&
-                        kkmanLog.Contains("at Updates KKManager.Updater.Data.UpdateInfo.Deserialize"))
-                        listOfSins.Add("Your KKManager might be outdated, which causes updates to fail. Get [the latest version of KKManager](<https://github.com/IllusionMods/KKManager/releases/latest>) and update your install.");
-                }
-
-                foreach (var textAttachment in textAttachments)
-                {
-                    if (textAttachment.Size > _maxLogFileSize && FileIsValidLogFile(textAttachment))
-                    {
-                        listOfSins.Add(
-                            $"Your log file {textAttachment.Filename} is extremely large and can't be parsed. Usually this means that something is very wrong with your game. Restart the game and reproduce your issue as quickly as possible to keep the log size small.");
-                        canBeFixedWithHfpatch = true;
-                    }
-                    else
-                    {
-                        if (textAttachments.All(x =>
-                            !string.Equals(x.Filename, "output_log.txt", StringComparison.OrdinalIgnoreCase)))
-                        {
-                            if (string.Equals(textAttachment.Filename, "LogOutput.log",
-                                StringComparison.OrdinalIgnoreCase))
-                            {
-                                listOfSins.Add(
-                                    "It looks like you uploaded the `BepInEx\\LogOutput.log` log file. Please send your `output_log.txt` file instead, it's much more useful for us. This file should exist in your game's root directory (next to the Koikatsu exe).");
-                            }
-                            else if (string.Equals(textAttachment.Filename, "error.log",
-                                StringComparison.OrdinalIgnoreCase))
-                            {
-                                listOfSins.Add(
-                                    "It looks like you uploaded the `error.log` log file. Please send your `output_log.txt` file instead, it's much more useful for us. This file should exist in your game's root directory (next to the Koikatsu exe).");
-                            }
-                        }
-                    }
-                }
-
-                if (!isDM && textsToProcess.Count >= 1)
-                {
-                    if (_LastLogCheckTime.TryGetValue(msg.Author.Id, out var lastCheckTime) &&
-                        DateTime.UtcNow - lastCheckTime < TimeSpan.FromMinutes(10) &&
-                        !UserIsCounselor(msg.Author as SocketGuildUser))
-                    {
-                        await msg.ReplyAsync($"Please avoid rapidly posting log files in the help channel. You can always send me log files directly through DMs (Direct Messages) if you'd like me to analyze them.");
-                        return;
-                    }
-                    _LastLogCheckTime[msg.Author.Id] = DateTime.UtcNow;
-                }
-
-                foreach (var logText in textsToProcess)
-                {
-                    try
-                    {
-                        CommonIssues.CheckCommonLogError(logText, listOfSins, ref canBeFixedWithHfpatch);
-
-                        CommonIssues.CheckModsVersion(logText, listOfSins);
-                    }
-                    catch (Exception e)
-                    {
-                        Logger.Log($"Exception while checking for common errors in {msg.GetJumpUrl()}\n{e}");
-                    }
-                }
-
-                static string CleanUpException(string exc)
-                {
-                    exc = exc.Trim();
-                    // Trim bepinex log prefix from first line only
-                    exc = Regex.Replace(exc, @"^\[\w+\s*:.*?\] ", string.Empty, RegexOptions.None);
-                    // Trim useless stack trace lines to reduce text size
-                    exc = Regex.Replace(exc, @"\n(Stack trace:)?\n", "\n", RegexOptions.Multiline);
-                    // Trim away useless [0x00000] in <filename unknown>:0 and <0x0001c> at the end
-                    exc = Regex.Replace(exc, @" *[\[<]\dx\d+.+$", string.Empty, RegexOptions.Multiline);
-                    return exc;
-                }
-
-                // Check for exceptions
-                var allLogs = textsToProcess.Aggregate(string.Empty, (s1, s2) => s1 + s2);
-                var exceptions = Regex.Matches(allLogs, @"[^\n]*Exception.*(\n.*)?(((\n *at .*)+)|((\n\w+.*\))+))");
-                var prettyExceptions = exceptions.Select(x => x.Value).Where(IsValidException).Select(CleanUpException).ToList();
-                if (prettyExceptions.Count > 0)
-                {
-                    var uniqueExceptions = prettyExceptions
-                        .Distinct(StringComparer.Ordinal)
-                        .ToList();
-
-                    static string ClampException(string exc)
-                    {
-                        return (exc.Length > 453 ? exc.Substring(0, 450) + "..." : exc);
-                    }
-
-                    var totalLength = 0;
-                    await channel.SendMessageAsync($"Found {prettyExceptions.Count} exceptions in attached log files ({uniqueExceptions.Count} are unique). Here are the earliest exceptions:\n```\n{string.Join("``````\n", uniqueExceptions.Select(ClampException).TakeWhile(s => (totalLength += s.Length + 13) < 1500))}```");
-
-                    if (exceptions.Count > 400)
-                    {
-                        listOfSins.Add("It looks like something in your game is crashing on every frame. This can drastically reduce FPS and/or introduce stuttering/lag. This is usually caused by outdated or incompatible plugins/mods, and in rare cases by corrupted game files.");
-                        canBeFixedWithHfpatch = true;
-                    }
-                }
-
-                if (textAttachments.Count == 0)
-                {
-                    if (ContainsAll("blue tongue"))
-                    {
-                        listOfSins.Add("Blue tongues on characters are caused by crashes during the load process. " + OutputLogPleaseGive);
-                    }
-                    else if (ContainsAny("blue") && (ContainsAny("characters", "ghost", "persons", "people") ||
-                                                     ContainsAll("all", "girls")))
-                    {
-                        listOfSins.Add("The blue characters around the school are just random mobs to make the school feel less empty, similar to Persona 5. You can turn them off in plugin settings (F1 > Plugin settings > Search for `mob`).");
-                    }
-                    else if (ContainsAll("how to send output_log"))
-                    {
-                        await msg.ReplyAsync($"{OutputLogHowToSend}");
-                        return;
-                    }
-                    else if (ContainsAll("slow") && ContainsAny("download", "update"))
-                    {
-                        listOfSins.Add("If you are experiencing slow downloads when updating modpacks through KKManager, it's most likely because a lot of people are trying to update at the same time. Try updating later. If only the last download is slow, it means one of the servers is overloaded, in that case you can try to restart the update so it picks a different server.");
-                    }
-
-                    if (listOfSins.Count == 0)
-                    {
-                        var hasImages = msg.Attachments.Any(x => string.Equals(Path.GetExtension(x.Url), ".png",
-                            StringComparison.OrdinalIgnoreCase));
-
-                        if (!ContainsAll("missing", "mod") &&
-                            ContainsAny("crash", "bug", "error", "issue") &&
-                            (ContainsAny("help", "won't start", "game", "studio") || hasImages))
-                        {
-                            await msg.ReplyAsync($"{OutputLogPleaseGive}");
-                            return;
-                        }
-                    }
-                }
-
-                if (msg.Attachments.Count == 0)
-                {
-                    var sentences = content.Split(new[] { '.', '!', '?' }, StringSplitOptions.RemoveEmptyEntries);
-                    foreach (var sentence in sentences)
-                    {
-                        SearchForCommonQuestions(sentence, listOfSins);
-                    }
-                }
-
-                //var yandexRes = await _imageParser.Try(msg);
-
-                //if (yandexRes.Length > 1)
-                //    await channel.SendMessageAsync(yandexRes);
-
-                if (listOfSins.Count > 0)
-                {
-                    var m = await msg.ReplyAsync($"I found answers to some common issues that might be helpful to you:\n• {string.Join("\n• ", listOfSins)}");
-
-                    var guildName = socketTextChannel != null ? socketTextChannel.Guild.Name : ((SocketDMChannel)channel).Recipient.Username;
-                    Logger.Log($"Tried to help [{msg.Author.Username}] in [{guildName}\\{channel.Name}] with {listOfSins.Count} hits - " + m.GetJumpUrl());
-
-                    if (canBeFixedWithHfpatch)
-                        await channel.SendMessageAsync(
-                            $"It looks like some or all of your issues can be automatically fixed by installing HF Patch. Check pinned messages in this channel or the <#{FaqsChannelId}> channel for download links and more info.");
-
-                    return;
-                }
-                else if (textsToProcess.Count > 0)
-                {
-                    await channel.SendMessageAsync(
-                        $"I couldn't find anything wrong in the attached log file(s). Say `bad bot` if I missed something important.");
-                    Logger.Log($"Found nothing in log file(s) - " + msg.GetJumpUrl());
-                    return;
-                }
-                else if (isDM)
-                {
-                    await channel.SendMessageAsync($"Please send a log file you want me to analyze. You can try asking some questions, but I'm unlikely to help you, it's better to ask in <#{HelpChannelId}> instead.");
-                    return;
-                }
-            }
-
-            // Only be a smartass if nothing else triggered
-            if (content.Length < 35 && ContainsAny("can i ask something?", "can someone help me?", "can anyone help me?"))
-            {
-                await msg.ReplyAsync($"<https://dontasktoask.com/>");
-            }
 
             if (ContainsAny("flashbangz"))
             {
                 await msg.ReplyAsync($"If you are using a FlashBangZ repack, it's strongly recommend that you remove it and download a fresh version of the game. Until you get rid of this repack you will be very unlikely to receive any help here, and any cards you post might be removed on sight. His repacks have been caught to contain malware in the past, and they are infamous for being riddled with issues. You can read more about it [here](<https://discordapp.com/channels/447114928785063977/447120583189331968/506923193454428182>).");
-            }
-
-            if (ContainsAny("what is the meaning of life"))
-            {
-                await msg.ReplyAsync($"The meaning of life is to play Koikatsu and worship Chikarin");
             }
         }
 
@@ -469,7 +342,7 @@ namespace CHEF.Components.Watcher
             return !string.IsNullOrEmpty(x) && !x.ContainsAny(_ExceptionMessageBlacklist, StringComparison.Ordinal);
         }
 
-        private string CleanUpLogDuplicates(string fileContent)
+        private static string CleanUpLogDuplicates(string fileContent)
         {
             var sb = new StringBuilder(fileContent.Length);
 
@@ -512,25 +385,25 @@ namespace CHEF.Components.Watcher
             return sb.ToString();
         }
 
-        private static async Task AddReaction(SocketUserMessage msg, string[] emoteStrings)
-        {
-            if (msg.Channel is not SocketTextChannel channel) return;
+        //private static async Task AddReaction(SocketUserMessage msg, string[] emoteStrings)
+        //{
+        //    if (msg.Channel is not SocketTextChannel channel) return;
 
-            Emote resultEmote = null;
-            foreach (var emoteString in emoteStrings)
-            {
-                if (Emote.TryParse(emoteString, out var em) && channel.Guild.Emotes.Any(x => x.Id == em.Id))
-                {
-                    resultEmote = em;
-                    break;
-                }
-            }
+        //    Emote resultEmote = null;
+        //    foreach (var emoteString in emoteStrings)
+        //    {
+        //        if (Emote.TryParse(emoteString, out var em) && channel.Guild.Emotes.Any(x => x.Id == em.Id))
+        //        {
+        //            resultEmote = em;
+        //            break;
+        //        }
+        //    }
 
-            if (resultEmote == null)
-                throw new InvalidDataException($"No valid emoji found to react with from the list: " + string.Join("; ", emoteStrings));
+        //    if (resultEmote == null)
+        //        throw new InvalidDataException($"No valid emoji found to react with from the list: " + string.Join("; ", emoteStrings));
 
-            await msg.AddReactionAsync(resultEmote);
-        }
+        //    await msg.AddReactionAsync(resultEmote);
+        //}
 
         private static void SearchForCommonQuestions(string text, List<string> listOfSins)
         {

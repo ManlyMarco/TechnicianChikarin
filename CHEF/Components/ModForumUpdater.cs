@@ -1,4 +1,7 @@
-﻿using System;
+﻿// This is broken by the lack of message content intent - bot can't tell what was the last release posted in a thread,
+// so it can't tell if a new release has already been posted. The code is left here for reference, but it is not currently used.
+
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -27,8 +30,6 @@ namespace CHEF.Components
         public override Task SetupAsync()
         {
             _timer = new Timer(state => _ = UpdateModForumTask(null), null, DateTime.Today.AddDays(1).AddHours(2) - DateTime.Now, TimeSpan.FromDays(1)); // Run at 2AM every day
-
-            WatchForCommandInControlChannel("syncforum", ProcessSyncCommand, false);
 
             return Task.CompletedTask;
         }

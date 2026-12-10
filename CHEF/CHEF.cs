@@ -37,7 +37,7 @@ namespace CHEF
             var config = new DiscordSocketConfig
             {
                 MessageCacheSize = 100,
-                GatewayIntents = GatewayIntents.AllUnprivileged & ~(GatewayIntents.GuildScheduledEvents | GatewayIntents.GuildInvites) | GatewayIntents.MessageContent | GatewayIntents.GuildBans,
+                GatewayIntents = GatewayIntents.AllUnprivileged & ~(GatewayIntents.GuildScheduledEvents | GatewayIntents.GuildInvites) | GatewayIntents.GuildBans,
                 LogLevel = LogSeverity.Info
             };
             _client = new DiscordSocketClient(config);
@@ -86,7 +86,6 @@ namespace CHEF
 
         private async Task UniqueInitOnClientReady()
         {
-            Database.Init();
             await ComponentHandler.Init(_client);
             _client.Ready -= UniqueInitOnClientReady;
         }
