@@ -48,7 +48,11 @@ namespace TechnicianChikarin
             await _client.LoginAsync(TokenType.Bot, token);
             await _client.StartAsync();
 
+#if TechnicianChikarin
             await _client.SetCustomStatusAsync("DM me your log file for a private reply!");
+#else
+            await _client.SetCustomStatusAsync("I have no idea what I'm doing!");
+#endif
 
             await Task.Delay(-1);
         }
