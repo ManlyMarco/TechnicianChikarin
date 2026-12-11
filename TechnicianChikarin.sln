@@ -5,10 +5,15 @@ VisualStudioVersion = 17.14.37906.3 d17.14
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution Items", "{4E8007DE-9320-4D20-823F-CEF4870BF967}"
 	ProjectSection(SolutionItems) = preProject
+		Directory.Build.props = Directory.Build.props
 		README.md = README.md
 	EndProjectSection
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TechnicianChikarin", "TechnicianChikarin\TechnicianChikarin.csproj", "{D144C850-C9E3-CBFE-2F2B-5E31A4617C6D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "InternChikarin", "InternChikarin\InternChikarin.csproj", "{11D736AF-945F-4FDE-B9F1-5CE2333105A0}"
+EndProject
+Project("{D954291E-2A0B-460D-934E-DC6B0785DB48}") = "ChikarinBrain", "ChikarinBrain\ChikarinBrain.shproj", "{94F51D1D-A39B-4DAF-9A42-AF6F5C413258}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -20,11 +25,20 @@ Global
 		{D144C850-C9E3-CBFE-2F2B-5E31A4617C6D}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{D144C850-C9E3-CBFE-2F2B-5E31A4617C6D}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{D144C850-C9E3-CBFE-2F2B-5E31A4617C6D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{11D736AF-945F-4FDE-B9F1-5CE2333105A0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{11D736AF-945F-4FDE-B9F1-5CE2333105A0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{11D736AF-945F-4FDE-B9F1-5CE2333105A0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{11D736AF-945F-4FDE-B9F1-5CE2333105A0}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {6A004707-13DB-48FB-95E2-9E419A381F81}
+	EndGlobalSection
+	GlobalSection(SharedMSBuildProjectFiles) = preSolution
+		ChikarinBrain\ChikarinBrain.projitems*{11d736af-945f-4fde-b9f1-5ce2333105a0}*SharedItemsImports = 5
+		ChikarinBrain\ChikarinBrain.projitems*{94f51d1d-a39b-4daf-9a42-af6f5c413258}*SharedItemsImports = 13
+		ChikarinBrain\ChikarinBrain.projitems*{d144c850-c9e3-cbfe-2f2b-5e31a4617c6d}*SharedItemsImports = 5
 	EndGlobalSection
 EndGlobal

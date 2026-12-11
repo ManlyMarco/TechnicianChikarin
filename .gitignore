@@ -262,4 +262,4 @@ __pycache__/
 
 # Sensitive App Config File
 .env
-/TechnicianChikarin/Properties/launchSettings.json
+launchSettings.json
