@@ -109,16 +109,31 @@ namespace TechnicianChikarin.Features.ForumUpdater
             }
         }
 
-        public void ForceFullScan()
+        public List<(string Thread, string ReleasePage, string Version)> DescribeLookup(SocketGuild guild, ulong? channelId)
+        {
+            List<KeyValuePair<ulong, ForumThreadEntry>> entries;
+            lock (_sync)
+                entries = _data.Threads.Where(kv => channelId == null || kv.Value.ChannelId == channelId.Value).ToList();
+
+            return entries
+                .Where(kv => Client.GetChannel(kv.Value.ChannelId) is SocketGuildChannel forum && forum.Guild.Id == guild.Id)
+                .Select(kv => (
+                    Thread: kv.Key.ToString(),
+                    ReleasePage: kv.Value.ReleasePage.Replace("https://", string.Empty).Replace("/releases", string.Empty),
+                    Version: kv.Value.LatestVersion ?? "none"))
+                .ToList();
+        }
+
+        public Task ForceFullScan()
         {
             IEnumerable<ulong> channelIds;
             lock (_sync) channelIds = _data.WatchedChannelIds.ToList();
-            _ = ScanChannelsAsync(channelIds);
+            return ScanChannelsAsync(channelIds);
         }
 
-        public void CheckForUpdatesNow()
+        public Task CheckForUpdatesNow()
         {
-            _ = CheckForUpdatesAsync();
+            return CheckForUpdatesAsync();
         }
 
         public void SetUpdateInterval(double hours)

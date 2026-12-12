@@ -9,12 +9,18 @@
     <Import_RootNamespace>ChikarinBrain</Import_RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)Features\BotCommands.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Chikarin.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Component.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ComponentHandler.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Extensions\Extensions.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Extensions\StringExtensions.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Extensions\StringTools.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Utilities\TableCreator.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Logger.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Folder Include="$(MSBuildThisFileDirectory)Features\" />
+    <Folder Include="$(MSBuildThisFileDirectory)Utilities\" />
   </ItemGroup>
 </Project>

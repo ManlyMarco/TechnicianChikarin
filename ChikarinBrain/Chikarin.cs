@@ -36,7 +36,11 @@ namespace TechnicianChikarin
             var config = new DiscordSocketConfig
             {
                 MessageCacheSize = 100,
+#if TechnicianChikarin
                 GatewayIntents = GatewayIntents.AllUnprivileged & ~(GatewayIntents.GuildScheduledEvents | GatewayIntents.GuildInvites) | GatewayIntents.GuildBans,
+#else
+                GatewayIntents = GatewayIntents.AllUnprivileged & ~(GatewayIntents.GuildScheduledEvents | GatewayIntents.GuildInvites) | GatewayIntents.MessageContent | GatewayIntents.GuildBans,
+#endif
                 LogLevel = LogSeverity.Info
             };
             _client = new DiscordSocketClient(config);
