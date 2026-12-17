@@ -64,14 +64,15 @@ namespace TechnicianChikarin
                 try
                 {
                     var user = arg.User.GlobalName;
-                    var sb = new StringBuilder().Append(user).Append(" called command `").Append(arg.CommandName);
+                    var sb = new StringBuilder().Append(user).Append(" called command `").Append(GetFullCommandName(arg));
 
                     PrintOptions(arg.Data.Options);
                     void PrintOptions(IReadOnlyCollection<SocketSlashCommandDataOption> socketSlashCommandDataOptions)
                     {
                         foreach (var option in socketSlashCommandDataOptions)
                         {
-                            sb.Append($" {option.Name}=[{option.Value}]");
+                            if (option.Type is not (ApplicationCommandOptionType.SubCommandGroup or ApplicationCommandOptionType.SubCommand))
+                                sb.Append($" {option.Name}=[{option.Value}]");
                             if (option.Options.Count > 0)
                                 PrintOptions(option.Options);
                         }
@@ -93,7 +94,7 @@ namespace TechnicianChikarin
                     {
                         var embed = new EmbedBuilder()
                             .WithAuthor(arg.User.GlobalName, arg.User.GetAvatarUrl())
-                            .WithDescription($"**/{arg.CommandName}** was used by {arg.User.Mention} in <#{arg.ChannelId}>");
+                            .WithDescription($"**/{GetFullCommandName(arg)}** was used by {arg.User.Mention} in <#{arg.ChannelId}>");
 
                         // Do not log the options for the contest-vote command, as it contains sensitive information
                         if (arg.CommandName != "contest-vote")
@@ -128,6 +129,19 @@ namespace TechnicianChikarin
 
                 return Task.CompletedTask;
             };
+        }
+
+        private static string GetFullCommandName(SocketSlashCommand arg)
+        {
+            var name = new StringBuilder(arg.CommandName);
+            var options = arg.Data.Options;
+            while (options.Count > 0 && options.First().Type is ApplicationCommandOptionType.SubCommandGroup or ApplicationCommandOptionType.SubCommand)
+            {
+                var sub = options.First();
+                name.Append(' ').Append(sub.Name);
+                options = sub.Options;
+            }
+            return name.ToString();
         }
 
         internal static void Log(string msg)
